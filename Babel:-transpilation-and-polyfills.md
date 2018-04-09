@@ -1,28 +1,74 @@
-Recently, i had to make an app compatible with IE9 (oh my god). This app alredy exist, and was rather crappy with old JS embedded in HTML... The problem is that most of new features was around 20% of PHP and 80% of javascript. So i considered that it was impossible to continue that way. 
-I decided to allow developpers to write ES6 code, and when they would be ready, i wanted to build new features with VueJS. 
-But when you have to be compatible with IE9 you know that you won't be able to use the new JS code out of the box. 
-Hey, Babel ! would you help us please ?
+# Babel transpile explanation
 
-I already knew Babel as a full JS transpiler. The aim is to write ES6+ and transpile it to ES5. So it was quite easy to embed it in our application and add a new task in our delivery process. But what i forgot is that Babel only do transpilation to ES5. If the aimed browser doesn't feat ES5 features it will not help you... The classic case is the Array.forEach feature. IE9 doesn't implement it.
-So what ?
+## Why ?
+Because it's not easy to understand the job of Babel.
 
-This is where comes polyfills !
-I was sure that Babel would use polyfill for me if i aimed IE9  browser. But in fact it doesn't. But it embeds a great library that has all known polyfills of the world: CoreJS.
-CoreJS is a library on which Babel is based and that provides all shim and polyfills for any feature of ecmascript standard. So we created a new file `polyfill.js` that would embed required feature like this:
+So, Babel is a library that allows to transpile your Javascript code into another one. You have to do this when your target client is not compatible with the code you wrote.
+
+Hey man, why are you writing code incompatible ?
+Just because new features from Ecmascript standard (the rule which JS is built over) will make my life easier:
+ * Array.forEach is better than a for loop
+ * let / const scoping is a great improvements in JS syntax and it avoids variable Hoisting
+ * `Hello ${firstname}, or maybe should i call call M. ${lastname} ${firstname}` is better than the + concatenation 
+ * ...
+ 
+ES6 (also called ES2015), and ES7/8 bring a lot of improvements. But, browsers or V8 engine inside Node server may not be compliant.
+That's why Babel exists !
+
+## How ?
+Babel has a cli that allows to run babel scripts. You just have to specify the file input, the file output, and the preset.
+
+Hey man, what are the preset ?
+Preset are just a set of configuration that you want to polyfills. If you use es2017 feature, you may needs them but not es2018 ones.
+It allows to prevent the build of huge files.
+
+You also have to define your targets: you can set a list of browser per example.
+
+## WTF, my require/import make babel fail!
+Yes indeed i also faced a lot of problems. The transpilation system is usually setup at the beginning of a project. You are not an expert of this process, and it's normal. So you may have a lot of problems, even with the good Babel documentation.
+For example when you try to transpile JS code with `require ('a lib')` then the transpiled code still have this require string whereas you would like to get the full code from file `a lib`. This is because it's not the Job of Babel. Babel will just transpile the code into the target preset, but it won't resolve the dependancies.
+In fact, i didn't found a solution from Babel about it. So i looked for Bundler or Old task manager. Historically, Grunt or Gulp had plugins to resolve this with a tool like Browserify, but now you are certainly using Webpack, and it's its own Job to bundle files.
+
+There is 2 strategies:
+* one big file
+* split files into chunk based on import
+
+For the first one, you must not use `import ('a lib')` but `require ('a lib')`.
+For the second one you will need plugin *babel-plugin-syntax-dynamic-import* then `import ('a lib')` will run.
+
+## WTF, i still cannot do Array.forEach!
+Argh, yes indeed it seems that Babel just transpile into ES5 from ES6+ standard. But [].forEach is a feature available in ES5, so... Even if i saw [a pull request](https://github.com/babel/babel/pull/6526) i did'nt found the way to make it run natively. And some browsers like the bad guy IE9 doesn't repect the full ES5 features !
+So after some research i decided to look at core-js library. I thought that babel was based on it and that it would resolve all my problems. In fact it really uses Core-JS bur ontly to make an ES5 transpiled code.
+
+Now you just have to import all specific shim from ES5 that are missing for your targets (hey, aren't you trying to build an app for IE9 ?) like this:
 
 ```
 // Don't use dynamic import to get Promise available immediatly
 require ('core-js/modules/es6.promise')
 
 // dynamic import from babel
-require ('babel-polyfill')
+import ('babel-polyfill')
 
 // dynamic import for all required shim and polyfills from core-js
-require ('core-js/modules/es6.array.for-each.js')
+import ('core-js/modules/es6.array.for-each.js')
+
+console.log('start')
+
+const list = [1, 2, 3, 4]
+list.forEach(val => console.log(val))
+
+console.log('end')
 ```
 
-This file is now required in our main app entry to get main missing features. 
-And now we can do what we want, it will be compatible with IE9.
+I'm not an expert, just a developer that tryed to understand Babel. I'm sure i missed a lot of thing. I just know that all this works, but maybe we could do a lot better.
+Tell me how to improve this :-)
 
-This article helped me a lot:
-https://hackernoon.com/polyfills-everything-you-ever-wanted-to-know-or-maybe-a-bit-less-7c8de164e423
+Here are some sources that helped me to understand some concepts: https://hackernoon.com/polyfills-everything-you-ever-wanted-to-know-or-maybe-a-bit-less-7c8de164e423#---236-244
+
+## Command
+
+run `node_modules\.bin\encore dev` to transpile and build files into dist folder.
+
+Here, Webpack will run babel that will look for a configuration (there is no .babelrc file here so it will fallback into package.json inside the babel section).
+Babel will transpile the code like you would do with this command `node_modules\.bin\babel index.js -o dist/transpiled.js --preset es2015` (to do this you have to install babel-cli first with `npm install babel-cli --save-dev`)
+Then Webpack will continue its process an bundle files. 
