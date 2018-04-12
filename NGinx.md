@@ -6,7 +6,7 @@ To serve the ApiPlatform index it's better to use nginx or to install this one: 
 // start-php-fpm script
 @ECHO OFF
 ECHO Starting PHP FastCGI...
-C:\dev\php\versions\7.1.10-xdebug\php-cgi.exe -b 127.0.0.1:9123
+/pathToYourPhPWithOrWithoutXdebug/php-cgi -b 127.0.0.1:9123
 
 // nginx conf
 http {
